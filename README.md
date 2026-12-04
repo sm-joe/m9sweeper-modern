@@ -55,6 +55,8 @@ Cluster synchronization discovers running workloads and queues image scans. Traw
 
 ## Installation
 
+On Apple Silicon, use the [ARM64 Kind installation guide](docs/installation.md#arm64-on-apple-silicon-with-kind). The published v0.1.0 Dash and Trawler images and the chart's Kubesec sidecar are AMD64-only.
+
 **Prerequisites:** An accessible Kubernetes cluster, `kubectl`, Helm 3, `gh` (GitHub CLI), Python 3, and a working persistent StorageClass. All commands below run in **bash on Linux**. Verify your Kubernetes context before installation.
 
 ```bash

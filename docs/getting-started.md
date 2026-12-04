@@ -2,6 +2,8 @@
 
 This walkthrough installs m9sweeper-modern for the first time on an existing Kubernetes cluster. Commands use **bash on Linux**. For all configuration and upgrade options see [Installation](installation.md); for AWS-specific identity and scanners see [Amazon EKS](eks-installation.md).
 
+For an Apple Silicon Mac with an ARM64 Kind cluster, follow the [ARM64 Kind instructions](installation.md#arm64-on-apple-silicon-with-kind).
+
 ## What will be installed?
 
 | Resource | Purpose |

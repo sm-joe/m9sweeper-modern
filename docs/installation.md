@@ -1,6 +1,6 @@
 # Installation and upgrades
 
-Deploy m9sweeper-modern on a Kubernetes cluster with Helm. All commands in this document use **bash on Linux**. For EKS-specific instructions, see [Amazon EKS](eks-installation.md); for a shorter introduction, see [Quick start](getting-started.md).
+Deploy m9sweeper-modern on a Kubernetes cluster with Helm. Commands use **bash on Linux** unless noted. See [ARM64 on Apple Silicon with Kind](#arm64-on-apple-silicon-with-kind) for local installs on macOS, [Amazon EKS](eks-installation.md) for EKS, and [Quick start](getting-started.md) for a shorter walkthrough.
 
 ## Requirements
 
@@ -117,6 +117,60 @@ kubectl -n m9sweeper-system port-forward service/m9sweeper-dash 13000:3000
 Visit **http://localhost:13000**. Sign in with the configured administrator email and the password from `$M9_PRIVATE_DIR/dash-bootstrap.env`. Register a cluster using a backend-compatible, authorized kubeconfig; check inventory and automatic image synchronization without manually running the cluster-sync CLI.
 
 For EKS, follow the [cluster registration and scanner instructions](eks-installation.md). Automatic sync uses a five-minute CronJob; successful scans require RabbitMQ consumers, scanner access, and the reports arriving in the dashboard.
+
+## ARM64 on Apple Silicon with Kind
+
+The published v0.1.0 Dash and Trawler images and the default Kubesec v2.13.0 sidecar support `linux/amd64`. On an ARM64 Kind node, Kubernetes reports `no match for platform in manifest`. For local development, build and load the three images into Kind. The Dash and Trawler images come from your checkout and use local digests. The signed release images remain the deployment path for AMD64.
+
+Run these commands in Bash from the repository root with Docker, Kind, Helm, and kubectl available. They assume a single-node cluster named `kind`. Verify the context and check that its node shows `arm64` before proceeding.
+
+```bash
+kubectl --context kind-kind get nodes -L kubernetes.io/arch
+
+docker build --platform linux/arm64 -t docker.io/local/m9sweeper-dash:kind-arm64 \
+  -f platform/Dockerfile platform
+docker build --platform linux/arm64 -t docker.io/local/m9sweeper-trawler:kind-arm64 \
+  -f platform/trawler/Dockerfile.jvm platform/trawler
+docker build --platform linux/arm64 -t docker.io/local/kubesec:kind-arm64 \
+  'https://github.com/controlplaneio/kubesec.git#v2.13.0'
+kind load docker-image --name kind \
+  docker.io/local/m9sweeper-dash:kind-arm64 \
+  docker.io/local/m9sweeper-trawler:kind-arm64 \
+  docker.io/local/kubesec:kind-arm64
+```
+
+Kind loads the tags. Add digest references so Kubernetes can also find the two digest-pinned images locally.
+
+```bash
+unset dash_digest trawler_digest
+for repo in docker.io/local/m9sweeper-dash docker.io/local/m9sweeper-trawler; do
+  image="$repo:kind-arm64"
+  digest=$(docker exec kind-control-plane ctr -n k8s.io images ls "name==$image" |
+    awk -v image="$image" '$1 == image {print $3}')
+  [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Image missing in Kind: $image" >&2; break; }
+  docker exec kind-control-plane ctr -n k8s.io images tag --force "$image" "$repo@$digest" || break
+  case "$repo" in
+    */m9sweeper-dash) dash_digest="$digest" ;;
+    */m9sweeper-trawler) trawler_digest="$digest" ;;
+  esac
+done
+```
+
+For a fresh install, download the chart and prepare credentials and values using [steps 1–3 above](#fresh-installation) with the `kind-kind` context selected. For an existing installation, keep its credentials and Helm values. Run the following in the same shell after both digests are set, from the directory containing the downloaded chart.
+
+```bash
+helm --kube-context kind-kind upgrade --install m9sweeper ./m9sweeper-0.1.0.tgz \
+  --namespace m9sweeper-system \
+  --values "${M9_PRIVATE_DIR}/values.yaml" \
+  --set-string "dash.image.registry=docker.io,dash.image.repository=local/m9sweeper-dash,dash.image.tag=kind-arm64@${dash_digest:?missing Dash digest},dash.image.pullPolicy=IfNotPresent" \
+  --set-string "trawler.image.registry=docker.io,trawler.image.repository=local/m9sweeper-trawler,trawler.image.tag=kind-arm64@${trawler_digest:?missing Trawler digest},trawler.image.pullPolicy=IfNotPresent" \
+  --set-string 'dash.kubesec.registry=docker.io,dash.kubesec.repository=local/kubesec,dash.kubesec.tag=kind-arm64,dash.kubesec.pullPolicy=IfNotPresent' \
+  --timeout 15m
+```
+
+For an existing release, use its original values file or replace the `--values` flag with `--reuse-values`. If an earlier first install is still running, stop that command and wait for Helm to record it as failed before retrying. Helm upgrades do not rerun the post-install bootstrap hook. If that first install failed before bootstrap completed, render the updated hook with `helm get hooks m9sweeper --kube-context kind-kind -n m9sweeper-system` and recreate only the stalled `m9sweeper-dash-init` Job from its corresponding document. Keep the existing Secrets and PVCs.
+
+With the `kind-kind` context selected, run the verification commands in [step 4](#4-install-and-check-the-platform), then open the dashboard as described in [step 5](#5-log-in-and-enroll-your-cluster). Repeat the image load and digest registration if you recreate the Kind cluster.
 
 ## Upgrading an existing installation
 
