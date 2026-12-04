@@ -11,7 +11,7 @@
             <div class="page-card-title">CIS Benchmark Status:</div>
           </mat-card-header>
           <mat-card-content>
-            <h3 [ngClass]="statusInvalid ? 'text-style-red' : 'text-style-green'">{{benchmarkStatus}}</h3>
+            <h3 [ngClass]="statusInvalid ? 'text-style-red' : 'text-style-green'">{{loadingReports ? 'Loading reports…' : benchmarkStatus}}</h3>
           </mat-card-content>
         </mat-card>
       </div>
@@ -29,9 +29,9 @@
                 <th>Warnings</th>
               </tr>
               <tr>
-                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_pass : ''}}</td>
-                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_fail : ''}}</td>
-                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_warn : ''}}</td>
+                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_pass : 'N/A'}}</td>
+                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_fail : 'N/A'}}</td>
+                <td class="last-run-data">{{lastRun ? lastRun.Totals.total_warn : 'N/A'}}</td>
               </tr>
             </table>
           </mat-card-content>

@@ -17,7 +17,7 @@ import {Authority} from '../../../../core/enum/Authority';
 export class ClusterListMenuService implements NavServiceInterface, OnDestroy {
   menuItems: IMenuItem[];
   menuContentTriggers: IMenuContentTrigger[];
-  abbreviationBackgroundColors = ['#004C1A', '#AA0000', '#2F6C71', '#B600A0', '#008272', '#001E51', '#004B51'];
+  abbreviationBackgroundColors = ['var(--ms-primary)', '#AA0000', '#695138', '#B600A0', '#855e35', '#001E51', 'var(--ms-primary-hover)'];
 
   public associatedRegexPaths = [
     new RegExp('^(/private/dashboard)(.*)'),

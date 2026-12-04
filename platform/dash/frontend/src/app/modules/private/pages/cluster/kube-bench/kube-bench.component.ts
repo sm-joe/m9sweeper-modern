@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
 import {KubeBenchDialogComponent} from './kube-bench-dialog/kube-bench-dialog.component';
 import {KubeBenchService} from '../../../../../core/services/kube-bench.service';
-import {take} from 'rxjs/operators';
+import {finalize, take, timeout} from 'rxjs/operators';
 import {IKubeBenchLog, IKubeBenchReport} from '../../../../../core/entities/IKubeBenchReport';
 import {ActivatedRoute} from '@angular/router';
 import {DatePipe} from '@angular/common';
@@ -30,11 +30,13 @@ export class KubeBenchComponent implements OnInit {
 
   reportCount = 0;
   loadError = '';
+  loadingReports = true;
   page = 0;
   limit = this.getLimitFromLocalStorage() ? Number (this.getLimitFromLocalStorage()) : 20;
 
 
   constructor(
+    private readonly changeDetector: ChangeDetectorRef,
     private dialog: MatDialog,
     private kubeBenchService: KubeBenchService,
     private route: ActivatedRoute,
@@ -83,8 +85,12 @@ export class KubeBenchComponent implements OnInit {
 
   getAllBenchReportsByCluster(clusterId: number, limit?: number, page?: number) {
       this.loadError = '';
+      this.loadingReports = true;
       return this.kubeBenchService.getAllBenchReportsByCluster(clusterId, limit ?? this.limit, page ?? this.page)
-        .pipe(take(1))
+        .pipe(take(1), timeout(15000), finalize(() => {
+          this.loadingReports = false;
+          this.changeDetector.markForCheck();
+        }))
         .subscribe(rtrn => {
           // The backend response interceptor wraps the report list under `data`.
           const payload = rtrn;

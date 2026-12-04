@@ -1,14 +1,14 @@
-import {AfterViewInit, Component, OnInit, ViewChild} from '@angular/core';
+import {AfterViewInit, ChangeDetectorRef, Component, DestroyRef, OnInit, ViewChild} from '@angular/core';
 import {MatSort} from '@angular/material/sort';
 import {Title} from '@angular/platform-browser';
-import {ActivatedRoute, Router, NavigationEnd} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {MatTableDataSource} from '@angular/material/table';
 import {AlertService} from 'src/app/core/services/alert.service';
-import {IServerResponse} from '../../../../../core/entities/IServerResponse';
 import {NamespaceService} from '../../../../../core/services/namespace.service';
 import {INamespace} from '../../../../../core/entities/INamespace';
 import {FormatDate} from '../../../../shared/format-date/format-date';
-import {filter, pairwise} from 'rxjs/operators';
+import {skip} from 'rxjs/operators';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {merge} from 'rxjs';
 import { ClusterService } from '../../../../../core/services/cluster.service';
 import {Breadcrumb} from '../../../../shared/components/breadcrumbs/breadcrumb.interface';
@@ -27,10 +27,11 @@ export class KubernetesNamespacesComponent implements OnInit, AfterViewInit {
   displayedColumns: string[] = ['name', 'pod', 'compliant'];
   dataSource: MatTableDataSource<INamespace>;
   clusterId: number;
-  dateEvent: any;
   limit = this.getLimitFromLocalStorage() ? Number(this.getLimitFromLocalStorage()) : 10;
   page = 0;
-  totalData: number;
+  totalData = 0;
+  loading = true;
+  loadError = false;
   startTime: number;
   endTime: number;
   browserTitle: string;
@@ -44,6 +45,8 @@ export class KubernetesNamespacesComponent implements OnInit, AfterViewInit {
   }];
 
   constructor(
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly destroyRef: DestroyRef,
     private titleService: Title,
     private clusterService: ClusterService,
     private namespaceService: NamespaceService,
@@ -53,80 +56,44 @@ export class KubernetesNamespacesComponent implements OnInit, AfterViewInit {
   ) {}
 
   ngOnInit(): void {
-    this.route.parent.parent.params.subscribe(param => this.clusterId = param.id);
+    this.clusterId = Number(this.route.parent.parent.snapshot.paramMap.get('id'));
     this.getClusterById();
-    this.router.events
-      .pipe(
-        filter(e => e instanceof NavigationEnd),
-        pairwise()
-      )
-      .subscribe((e: any[]) => {
-        const previousUrl = e[0].url.split('/').includes('kubernetes-namespaces');
-        if (previousUrl) {
-          localStorage.setItem('k8sPreviousRoute', JSON.stringify(true));
-        } else {
-          localStorage.setItem('k8sPreviousRoute', JSON.stringify(false));
-        }
-      });
   }
 
   ngAfterViewInit() {
-    merge(this.route.queryParams, this.sort.sortChange).subscribe(() => this.loadNamespaces());
+    // The date picker emits the initial date when it mounts.
+    merge(this.route.queryParams.pipe(skip(1)), this.sort.sortChange)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.page = 0;
+        this.getNamespaces();
+      });
   }
 
   getClusterById() {
-    this.clusterService.getClusterById(this.clusterId).subscribe(response => {
-      this.browserTitle = response.data.name;
-      this.titleService.setTitle(this.browserTitle + ' ' + 'Namespaces');
-    });
+    this.clusterService.getClusterById(this.clusterId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(response => {
+        this.browserTitle = response.data.name;
+        this.titleService.setTitle(this.browserTitle + ' Namespaces');
+      });
   }
 
-  loadNamespaces() {
-    const previousRoute = JSON.parse(localStorage.getItem('k8sPreviousRoute'));
-    if (previousRoute) {
-      if (localStorage.getItem('dateSearchTerm')) {
-        this.dateEvent = new Date(Number(localStorage.getItem('dateSearchTerm')));
-        this.getNamespacesInfo(this.dateEvent);
-      } else {
-        this.getNamespacesInfo(new Date());
-      }
-    } else {
-      this.getNamespacesInfo(new Date());
-    }
-  }
-
-  getNamespacesInfo(event) {
-    // this.limit = 10;
+  getNamespacesInfo(event: { isToday: boolean; startTime: number; endTime: number }) {
     this.page = 0;
-    let time = event ? (event.value ? new Date(event.value) : event) : new Date();
-    if (time.desiredDate) { // from our time selector component
-      time = time.desiredDate;
-    }
-    this.startTime = time.setHours(0, 0, 0, 0).valueOf();
-    this.endTime = time.setHours(23, 59, 59, 999).valueOf();
-    const startOfToday = new Date().setHours(0, 0, 0, 0).valueOf();
-    const endOfToday = new Date().setHours(23, 59, 59, 999).valueOf();
-    if (this.startTime === startOfToday && this.endTime === endOfToday) {
-      localStorage.removeItem('dateSearchTerm');
-      this.namespaceService.getCountOfCurrentNamespaces(this.clusterId).subscribe((response: IServerResponse<number>) => {
-          if (response.data) {
-            this.totalData = response.data;
-          }
-        },
-        error => {
-          this.alertService.danger(error.error.message);
-        });
-    } else {
-      localStorage.setItem('dateSearchTerm', time.getTime());
-      this.namespaceService.getCountOfNamespaces(this.clusterId, this.formatData(this.startTime).split(' ')[0], this.formatData(this.endTime).split(' ')[0]).subscribe((response: IServerResponse<number>) => {
-          if (response.data) {
-            this.totalData = response.data;
-          }
-        },
-        error => {
-          this.alertService.danger(error.error.message);
-        });
-    }
+    this.startTime = event.startTime;
+    this.endTime = event.endTime;
+    const count = event.isToday
+      ? this.namespaceService.getCountOfCurrentNamespaces(this.clusterId)
+      : this.namespaceService.getCountOfNamespaces(this.clusterId, this.formatData(this.startTime).split(' ')[0],
+        this.formatData(this.endTime).split(' ')[0]);
+    count.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        this.totalData = Number(response.data) || 0;
+        this.changeDetector.markForCheck();
+      },
+      error: error => this.alertService.danger(error.error?.message || 'Unable to count namespaces'),
+    });
     this.getNamespaces();
   }
 
@@ -138,30 +105,28 @@ export class KubernetesNamespacesComponent implements OnInit, AfterViewInit {
   }
 
   getNamespaces() {
-    const startOfToday = new Date().setHours(0, 0, 0, 0).valueOf();
-    const endOfToday = new Date().setHours(23, 59, 59, 999).valueOf();
-    if (this.startTime === startOfToday && this.endTime === endOfToday) {
-      this.namespaceService.getAllK8sNamespaces(this.clusterId, this.limit, this.page, this.sort).subscribe((response: IServerResponse<INamespace[]>) => {
-            this.dataSource = new MatTableDataSource(response.data);
-            this.dataSource.sort = this.sort;
-        },
-        error => {
-          this.dataSource = new MatTableDataSource(error.data);
-          this.dataSource.sort = this.sort;
-          this.alertService.danger(error.error.message);
-        });
-    } else {
-      this.namespaceService.getAllNamespacesBySelectedDate(this.clusterId,
-        this.formatData(this.startTime).split(' ')[0], this.formatData(this.endTime).split(' ')[0], this.limit, this.page, this.sort).subscribe((response: IServerResponse<INamespace[]>) => {
-          this.dataSource = new MatTableDataSource(response.data || []);
-          this.dataSource.sort = this.sort;
-        },
-        error => {
-          this.dataSource = new MatTableDataSource(error.data);
-          this.dataSource.sort = this.sort;
-          this.alertService.danger(error.error.message);
-        });
-    }
+    this.loading = true;
+    this.loadError = false;
+    const isToday = this.startTime === new Date().setHours(0, 0, 0, 0);
+    const namespaces = isToday
+      ? this.namespaceService.getAllK8sNamespaces(this.clusterId, this.limit, this.page, this.sort)
+      : this.namespaceService.getAllNamespacesBySelectedDate(this.clusterId,
+        this.formatData(this.startTime).split(' ')[0], this.formatData(this.endTime).split(' ')[0],
+        this.limit, this.page, this.sort);
+    namespaces.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: response => {
+        this.dataSource = new MatTableDataSource(response.data ?? []);
+        this.dataSource.sort = this.sort;
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.dataSource = new MatTableDataSource<INamespace>([]);
+        this.loadError = true;
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   getK8sDeployments(row: INamespace) {

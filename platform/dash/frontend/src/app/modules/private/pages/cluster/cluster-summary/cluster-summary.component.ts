@@ -97,7 +97,7 @@ export class ClusterSummaryComponent implements OnInit, AfterViewInit, OnDestroy
   page = 0;
   limit = 10;
   clusterEvents: IClusterEvent[];
-  resizeTimeout;
+  private chartResizeFrame: number;
   logLoaderName = 'cluster-logs-loader';
   logsLoaderConfig: NgxUiLoaderConfig = {
     bgsType: SPINNER.rectangleBounce,
@@ -144,6 +144,7 @@ export class ClusterSummaryComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   ngOnDestroy() {
+    cancelAnimationFrame(this.chartResizeFrame);
     this.unsubscribe$.next();
     this.unsubscribe$.complete();
   }
@@ -154,10 +155,10 @@ export class ClusterSummaryComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   setChartHeightWidth(){
-    clearTimeout(this.resizeTimeout);
-    this.resizeTimeout = setTimeout(() => {
+    cancelAnimationFrame(this.chartResizeFrame);
+    this.chartResizeFrame = requestAnimationFrame(() => {
       this.setChartHeightWidthWithoutTimeout();
-    }, 1000);
+    });
   }
 
   setChartHeightWidthWithoutTimeout() {

@@ -33,7 +33,7 @@ const ngxUiLoaderConfig: NgxUiLoaderConfig = {
   bgsSize: 40,
   bgsType: SPINNER.ballScaleMultiple,
   blur: 5,
-  delay: 0,
+  delay: 150,
   fastFadeOut: true,
   fgsColor: '#326ce5',
   fgsPosition: POSITION.centerCenter,

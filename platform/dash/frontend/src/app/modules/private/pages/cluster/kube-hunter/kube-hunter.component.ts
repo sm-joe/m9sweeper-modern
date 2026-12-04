@@ -1,13 +1,12 @@
-import {Component, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, OnDestroy, OnInit} from '@angular/core';
 import {Subject} from 'rxjs';
-import {finalize, take, timeout} from 'rxjs/operators';
+import {finalize, take, takeUntil, timeout} from 'rxjs/operators';
 import {KubeHunterService} from '../../../../../core/services/kube-hunter.service';
 import {IKubeHunterReport} from '../../../../../core/entities/IKubeHunterReport';
 import {ActivatedRoute, Router} from '@angular/router';
 import {MatTableDataSource} from '@angular/material/table';
 import {MatDialog} from '@angular/material/dialog';
 import {KubeHunterDialogComponent} from './kube-hunter-dialog/kube-hunter-dialog.component';
-import {NgxUiLoaderService} from 'ngx-ui-loader';
 import {kubeHunterFindings, parseKubeHunterSection} from '../../../../../core/services/kube-hunter-report-parser';
 
 @Component({
@@ -42,7 +41,7 @@ export class KubeHunterComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private dialog: MatDialog,
     private router: Router,
-    private loaderService: NgxUiLoaderService,
+    private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
@@ -59,13 +58,14 @@ export class KubeHunterComponent implements OnInit, OnDestroy {
 
   getReports() {
     this.loadError = '';
-    this.loaderService.start();
+    this.receivedResponse = false;
     this.kubeHunterService
       .allReportsForCluster(this.clusterId, this.limit, this.page)
       .pipe(
         take(1),
         timeout(15000),
-        finalize(() => this.loaderService.stop()),
+        takeUntil(this.unsubscribe$),
+        finalize(() => this.changeDetector.markForCheck()),
       )
       .subscribe(res => {
         this.receivedResponse = true;
@@ -77,7 +77,7 @@ export class KubeHunterComponent implements OnInit, OnDestroy {
           reports.services = parseKubeHunterSection(reports.services);
           reports.vulnerabilities = parseKubeHunterSection(reports.vulnerabilities);
         });
-        this.populateMessages(res?.list[0]);
+        this.populateMessages(res?.list?.[0]);
         this.populateTable();
       }, (e) => {
         this.receivedResponse = true;

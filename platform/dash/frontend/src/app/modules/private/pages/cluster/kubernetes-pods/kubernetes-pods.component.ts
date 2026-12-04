@@ -1,4 +1,4 @@
-import {Component, OnInit, ViewChild} from '@angular/core';
+import {ChangeDetectorRef, Component, OnInit, ViewChild} from '@angular/core';
 import {MatSort} from '@angular/material/sort';
 import {MatPaginator} from '@angular/material/paginator';
 import {ActivatedRoute, Router} from '@angular/router';
@@ -52,6 +52,7 @@ export class KubernetesPodsComponent implements OnInit {
   ];
 
   constructor(
+    private readonly changeDetector: ChangeDetectorRef,
     private route: ActivatedRoute,
     private alertService: AlertService,
     private podService: PodService,
@@ -68,7 +69,6 @@ export class KubernetesPodsComponent implements OnInit {
       this.namespace = routeParams.namespace;
       this.breadcrumbs.find((breadcrumb) => breadcrumb.place === 2).text = this.namespace;
     });
-    this.loadCurrentPods();
   }
 
   dateChanged(dateData: { isToday: boolean, desiredDate: Date, startTime: number, endTime: number }) {
@@ -116,21 +116,21 @@ export class KubernetesPodsComponent implements OnInit {
   }
 
   handleGetCountSuccessResponse(response: IServerResponse<string>) {
-    this.pageLoading = false;
     if (response.data) {
       this.totalNumPods = parseInt(response.data, 10);
     } else {
       this.totalNumPods = 0;
     }
+    this.changeDetector.markForCheck();
   }
   handleGetCountErrorResponse(error) {
-    this.pageLoading = false;
     try {
       this.totalNumPods = parseInt(error.data, 10);
     } catch (e) {
       this.totalNumPods = 0;
     }
     this.alertService.dangerAlertForHTTPError(error, 'kubernetes-pods.component: handleGetCountErrorResponse');
+    this.changeDetector.markForCheck();
   }
 
   handleGetPodsSuccessResponse(response: IServerResponse<IPod[]>) {
@@ -139,6 +139,7 @@ export class KubernetesPodsComponent implements OnInit {
     this.dataSource = new MatTableDataSource(this.pods);
     this.dataSource.sort = this.sort;
     this.dataSource.paginator = this.paginator;
+    this.changeDetector.markForCheck();
   }
   handleGetPodsErrorResponse(error) {
     this.pageLoading = false;
@@ -146,6 +147,7 @@ export class KubernetesPodsComponent implements OnInit {
     this.dataSource = new MatTableDataSource(this.pods);
     this.dataSource.sort = this.sort;
     this.dataSource.paginator = this.paginator;
+    this.changeDetector.markForCheck();
     this.alertService.dangerAlertForHTTPError(error, 'kubernetes-pods.component: handleGetPodsErrorResponse');
   }
 

@@ -39,7 +39,7 @@ export class ClusterEditComponent implements OnInit, OnDestroy {
   @ViewChild('auto') matAutocomplete: MatAutocomplete;
   @ViewChild('tagInput') tagInput: ElementRef<HTMLInputElement>;
   tagFormCtrl = new FormControl();
-  azureColorSchema = ['#004C1A', '#AA0000', '#2F6C71', '#B600A0', '#008272', '#001E51', '#004B51'];
+  azureColorSchema = ['var(--ms-primary)', '#AA0000', '#695138', '#B600A0', '#855e35', '#001E51', 'var(--ms-primary-hover)'];
 
   config: IKubeConfig;
 

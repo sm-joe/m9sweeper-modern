@@ -1,4 +1,4 @@
-import {Component, OnInit, ViewChild} from '@angular/core';
+import {ChangeDetectorRef, Component, OnInit, ViewChild} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {MatTableDataSource} from '@angular/material/table';
 import {MatSort} from '@angular/material/sort';
@@ -6,7 +6,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {AddConstraintDialogComponent} from '../add-constraint-dialog/add-constraint-dialog.component';
 import {MatPaginator} from '@angular/material/paginator';
 import {GateKeeperInstallWizardDialogComponent} from '../gate-keeper-install-wizard-dialog/gate-keeper-install-wizard-dialog.component';
-import {take} from 'rxjs/operators';
+import {finalize, take} from 'rxjs/operators';
 import {IKubernetesServiceObject} from '../../../../../core/entities/kubernetesObjects';
 import {GatekeeperService} from '../../../../../core/services/gatekeeper.service';
 import {IGatekeeperConstraintTemplate} from '../../../../../core/entities/gatekeeper';
@@ -30,6 +30,7 @@ export class GateKeeperComponent implements OnInit {
   gatekeeperInstallation: Partial<IKubernetesServiceObject>;
 
   constructor(
+    private readonly changeDetector: ChangeDetectorRef,
     private router: Router,
     private route: ActivatedRoute,
     private dialog: MatDialog,
@@ -40,12 +41,11 @@ export class GateKeeperComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadGatekeeperInformation();
-    this.loadGateKeeperConstraintTemplates();
   }
 
   loadGatekeeperInformation() {
     this.gatekeeperService.getGatekeeperInstallationInfo(this.clusterId)
-      .pipe(take(1))
+      .pipe(take(1), finalize(() => this.changeDetector.markForCheck()))
       .subscribe({
         next: response => {
           this.gatekeeperLoadError = false;
@@ -54,7 +54,7 @@ export class GateKeeperComponent implements OnInit {
             message: response.message, status: response.status,
           };
           this.gatekeeperInstallation = response.data?.gatekeeperResource;
-          this.setConstraintTemplates(response.data?.constraints);
+          this.setConstraintTemplates(response.status ? response.data?.constraints ?? [] : null);
         },
         error: () => {
           this.gatekeeperLoadError = true;
@@ -68,38 +68,15 @@ export class GateKeeperComponent implements OnInit {
   }
 
   setConstraintTemplates(constraintTemplates?: IGatekeeperConstraintTemplate[]) {
-    if (constraintTemplates) {
-      this.gatekeeperTemplates = new MatTableDataSource<IGatekeeperConstraintTemplate>(constraintTemplates);
-      this.gatekeeperTemplates.paginator = this.paginator;
-    } else {
-      this.loadGateKeeperConstraintTemplates();
-    }
-  }
-
-  loadGateKeeperConstraintTemplates() {
-    this.gatekeeperService.getGatekeeperConstraintTemplates(this.clusterId)
-      .pipe(take(1))
-      .subscribe({
-        next: data => {
-          this.gatekeeperLoadError = false;
-          this.gatekeeperConstraintTemplates = data;
-          this.gatekeeperTemplates = new MatTableDataSource<IGatekeeperConstraintTemplate>(data);
-          this.gatekeeperTemplates.paginator = this.paginator;
-        },
-        error: err => {
-          this.gatekeeperLoadError = true;
-          this.gatekeeperConstraintTemplates = null;
-          this.gatekeeperTemplates = new MatTableDataSource<IGatekeeperConstraintTemplate>([]);
-          this.gatekeeperTemplates.paginator = this.paginator;
-        }
-      });
+    this.gatekeeperConstraintTemplates = constraintTemplates;
+    this.gatekeeperTemplates = new MatTableDataSource<IGatekeeperConstraintTemplate>(constraintTemplates ?? []);
+    this.gatekeeperTemplates.paginator = this.paginator;
   }
 
   retryGatekeeperLoad() {
     this.gatekeeperLoadError = false;
     this.gatekeeperStatusLoaded = false;
     this.loadGatekeeperInformation();
-    this.loadGateKeeperConstraintTemplates();
   }
 
   openInstallWizard() {

@@ -26,8 +26,6 @@ export class LoginComponent implements OnInit {
 
   loginForm: FormGroup;
 
-  randomFromNamePostfix: number = Math.random();
-
   constructor(private authService: AuthService,
               private jwtService: JwtAuthService,
               private alertService: AlertService,

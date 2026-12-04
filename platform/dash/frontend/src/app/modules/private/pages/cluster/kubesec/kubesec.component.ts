@@ -1,4 +1,4 @@
-import {Component, OnDestroy, OnInit, ViewChild} from '@angular/core';
+import {ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild} from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -9,7 +9,7 @@ import {Subject} from 'rxjs';
 import {AlertService} from 'src/app/core/services/alert.service';
 import {PodService} from '../../../../../core/services/pod.service';
 import {NamespaceService} from '../../../../../core/services/namespace.service';
-import {take, takeUntil} from 'rxjs/operators';
+import {finalize, take, takeUntil} from 'rxjs/operators';
 import {NgxUiLoaderService} from 'ngx-ui-loader';
 import {ActivatedRoute} from '@angular/router';
 import {MatOption} from '@angular/material/core';
@@ -50,6 +50,7 @@ export class KubesecComponent implements OnInit, OnDestroy {
 
 
   constructor(
+    private readonly changeDetector: ChangeDetectorRef,
     private formBuilder: FormBuilder,
     private alertService: AlertService,
     private kubesecService: KubesecService,
@@ -80,7 +81,7 @@ export class KubesecComponent implements OnInit, OnDestroy {
   }
 
   getNamespaces() {
-    this.kubesecService.listNamespaces(this.clusterId).pipe(takeUntil(this.unsubscribe$)).subscribe(list => {
+    this.kubesecService.listNamespaces(this.clusterId).pipe(takeUntil(this.unsubscribe$), finalize(() => this.changeDetector.markForCheck())).subscribe(list => {
       if (list) {
         this.namespaceLoadError = false;
         this.currentNamespaces = list.items;
@@ -117,7 +118,7 @@ export class KubesecComponent implements OnInit, OnDestroy {
       return;
     }
     // @TODO: implement debouncing (only set currentPods from the most recent API call)
-    this.kubesecService.listPods(this.clusterId, this.namespaceForm.controls.namespaceFormControl.value).pipe(take(1)).subscribe(
+    this.kubesecService.listPods(this.clusterId, this.namespaceForm.controls.namespaceFormControl.value).pipe(take(1), takeUntil(this.unsubscribe$), finalize(() => this.changeDetector.markForCheck())).subscribe(
       (list) => {
         if (Array.isArray(list)) {
           list = list.filter(data => data !== null);
@@ -163,15 +164,18 @@ export class KubesecComponent implements OnInit, OnDestroy {
         .subscribe(res => {
           this.kubesecReports = res;
           this.loaderService.stop();
+          this.changeDetector.markForCheck();
         }, (err) => {
           this.loaderService.stop();
+          this.changeDetector.markForCheck();
           this.alertService.danger(err.error.text ? err.error.text : 'Could not get your kubesec report');
         });
-    } else if (!this.podForm.controls.podFormControl.value) {
+    } else {
       const formData = new FormData();
       formData.append('podFile', this.podFile, 'podFile');
       this.kubesecService.getPodFileKubesecReport(formData).pipe(take(1)).subscribe(res => {
         this.kubesecReports = [res];
+        this.changeDetector.markForCheck();
         this.loaderService.stop();
       }, (err) => {
         this.loaderService.stop();

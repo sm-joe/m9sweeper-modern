@@ -17,7 +17,7 @@ import { CommonService } from '../../../../core/services/common.service';
     <section class="scanner-status" aria-label="Scanner report ingestion connectivity">
       <div>
         <strong>Scanner report ingestion</strong>
-        <span class="detail">Kubernetes Jobs must reach the API independently of your browser.</span>
+        <span class="detail">Report endpoint used by in-cluster scanner jobs</span>
       </div>
       <div aria-live="polite" role="status">
         <span *ngIf="state() === 'loading'">Checking configuration…</span>
@@ -28,13 +28,33 @@ import { CommonService } from '../../../../core/services/common.service';
     </section>
   `,
   styles: [`
-    .scanner-status {display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;
-      padding:14px 38px;border-bottom:1px solid #d6e4ec;background:#eef6fa;color:#16334a;font-size:13px}
-    .scanner-status strong {display:block;font-size:14px}
-    .detail {display:block;margin-top:3px;color:#435d70}
-    .configured {color:#13664d;font-weight:600}
-    .missing {color:#9d3b22;font-weight:600}
-    @media(max-width:700px){.scanner-status{padding:14px 18px}}
+    .scanner-status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px var(--overview-inset);
+      border-bottom: 1px solid var(--ms-outline);
+      background: var(--ms-canvas);
+      color: var(--ms-ink);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .scanner-status strong { font-weight: 600; }
+    .detail { display: block; margin-top: 4px; color: var(--ms-muted); }
+    .configured, .missing { font-weight: 500; }
+    .configured { color: #176354; }
+    .missing { color: #963b28; }
+    .configured::before, .missing::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-inline-end: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
   `]
 })
 export class ScannerConnectivityComponent implements OnInit {

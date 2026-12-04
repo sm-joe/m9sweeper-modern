@@ -1,5 +1,6 @@
 /* You can add global styles to this file, and also import other style files */
 @use '@angular/material' as mat;
+@use 'sass:map';
 @include mat.core();
 
 html, body { height: 100%;} // login page requires 100%
@@ -12,8 +13,11 @@ body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
 @import 'generic-styles';
 
 //Default theme
-$ms-default-primary: mat.m2-define-palette(mat.$m2-indigo-palette, 800, 300, 900);
-$ms-default-accent: mat.m2-define-palette(mat.$m2-light-blue-palette, 800, 300, 900);
+$ms-primary: #8b4329;
+$ms-primary-hover: #70331e;
+$ms-brand-palette: map.merge(mat.$m2-brown-palette, (800: $ms-primary, 900: $ms-primary-hover));
+$ms-default-primary: mat.m2-define-palette($ms-brand-palette, 800, 300, 900);
+$ms-default-accent: $ms-default-primary;
 $ms-default-warn: mat.m2-define-palette(mat.$m2-pink-palette, 600);
 
 $ms-button-styling: mat.m2-define-typography-level(
@@ -838,22 +842,33 @@ app-datepicker-component {
  * Does not replace the original authenticated routes, services or forms.
  */
 :root {
-  --ms-canvas: #f1f5fa;
+  --ms-canvas: #f7f5f0;
   --ms-surface: #fff;
-  --ms-ink: #1a2d44;
-  --ms-muted: #5d7187;
-  --ms-outline: #dbe5ef;
-  --ms-primary: #127b76;
-  --ms-primary-hover: #0b6765;
-  --ms-focus: #00a6a0;
-  --ms-radius: 12px;
+  --ms-ink: #28241f;
+  --ms-muted: #5b5248;
+  --ms-outline: #ddd5c9;
+  --ms-primary: #{$ms-primary};
+  --ms-primary-hover: #{$ms-primary-hover};
+  --ms-focus: #{$ms-primary};
+  --ms-hover: #f0e9df;
+  --ms-radius: 8px;
   --ms-space: 16px;
+}
+.ms-wordmark {
+  font-size: 15px;
+  font-weight: 650;
 }
 html {
   font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   scroll-behavior: smooth;
 }
 body { background: var(--ms-canvas); color: var(--ms-ink); }
+
+/* A finished page load should never cover the next navigation target. */
+app-root > ngx-ui-loader .ngx-overlay.foreground-closing:not(.loading-foreground) {
+  display: none;
+}
+
 button, input, select, textarea {
   font-family: inherit;
 }
@@ -868,12 +883,12 @@ button, input, select, textarea {
   background-color: var(--ms-surface);
 }
 .mat-mdc-header-cell {
-  color: #455b73;
-  font-weight: 700;
-  background: #f6f9fc;
+  color: var(--ms-muted);
+  font-weight: 600;
+  background: var(--ms-canvas);
 }
 .mat-mdc-row:hover {
-  background: #f0f7fb;
+  background: var(--ms-hover);
 }
 .mat-mdc-card-content {
   color: var(--ms-ink);
@@ -890,7 +905,7 @@ button, input, select, textarea {
 }
 .page-container, .main-container { background: var(--ms-canvas); }
 .page-container-content { margin: clamp(12px, 2vw, 28px); }
-.page-title { font-weight: 700; letter-spacing: -.45px; color: var(--ms-ink); }
+.page-title { font-weight: 600; letter-spacing: -.45px; color: var(--ms-ink); }
 .mat-mdc-paginator { background: var(--ms-surface); }
 @media (max-width: 700px) {
   .page-container-content { margin: 12px; }

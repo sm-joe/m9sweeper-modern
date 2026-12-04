@@ -41,9 +41,9 @@ export class ClusterListComponent implements OnInit, OnDestroy, AfterViewInit {
   width: number;
   height: number;
   subNavigationData: any;
-  resizeTimeout;
+  private chartResizeFrame: number;
 
-  azureColorSchema = ['#004C1A', '#AA0000', '#2F6C71', '#B600A0', '#008272', '#001E51', '#004B51'];
+  azureColorSchema = ['var(--ms-primary)', '#AA0000', '#695138', '#B600A0', '#855e35', '#001E51', 'var(--ms-primary-hover)'];
   imageScanData: IImageScanCount[];
   barChartAttributes = {
     view: [],
@@ -172,6 +172,7 @@ export class ClusterListComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnDestroy() {
+    cancelAnimationFrame(this.chartResizeFrame);
     this.unsubscribe$.next();
     this.unsubscribe$.complete();
   }
@@ -182,10 +183,10 @@ export class ClusterListComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   setChartHeightWidth(){
-    clearTimeout(this.resizeTimeout);
-    this.resizeTimeout = setTimeout(() => {
+    cancelAnimationFrame(this.chartResizeFrame);
+    this.chartResizeFrame = requestAnimationFrame(() => {
       this.setChartHeightWidthWithoutTimeout();
-    }, 1000);
+    });
   }
 
   setChartHeightWidthWithoutTimeout(){

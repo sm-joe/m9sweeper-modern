@@ -8,6 +8,11 @@
       </div>
     </div>
     <mat-card class="mb-xs-3 scrollable-table-card">
+      <p class="m-xs-3" *ngIf="loading" role="status">Loading namespaces…</p>
+      <p class="m-xs-3" *ngIf="loadError" role="alert">Unable to load namespaces.
+        <button type="button" mat-button (click)="getNamespaces()">Retry</button>
+      </p>
+      <p class="m-xs-3" *ngIf="!loading && !loadError && !dataSource?.data?.length">No namespaces found for this date.</p>
       <div class="table-wrapper">
         <mat-table class="table-with-link-rows" [dataSource]="dataSource" matSort matSortActive="name" matSortDisableClear matSortDirection="asc">
           <ng-container matColumnDef="name">
@@ -34,7 +39,6 @@
               </a>
             </mat-cell>
           </ng-container>
-          <mat-header-row ></mat-header-row>
           <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
           <mat-row *matRowDef="let row; columns: displayedColumns;" [routerLink]="['/private', 'clusters', this.clusterId, 'kubernetes-namespaces', row?.name, 'pods']" class="table-row"></mat-row>
         </mat-table>

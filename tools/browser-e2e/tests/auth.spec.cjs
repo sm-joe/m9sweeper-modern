@@ -19,7 +19,7 @@ function stagingCredentials() {
 
 test('public Angular application renders sign-in form', async ({ page }) => {
   await page.goto('/public/login');
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign In', exact: true })).toBeVisible();
   await expect(page.locator('#email')).toBeVisible();
   await expect(page.locator('#password')).toBeVisible();
   await expect(page.locator('#submit')).toBeVisible();
@@ -70,4 +70,27 @@ test('real seeded admin signs in through Angular and sees the security dashboard
     await expect(page.getByRole('heading', { name: 'Cluster security overview' })).toBeVisible();
     await expect(page.locator('app-scanner-connectivity')).toBeVisible();
   }
+});
+
+test('primary navigation renders destination pages at handset width', async ({ page }) => {
+  const credentials = stagingCredentials();
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/public/login');
+  await page.locator('#email').fill(credentials.email);
+  await page.locator('#password').fill(credentials.password);
+  await page.locator('#submit').click();
+  await expect(page.locator('.revamp-dashboard-intro h1')).toBeVisible();
+
+  const onboarding = page.getByRole('dialog');
+  if (await onboarding.isVisible()) await page.keyboard.press('Escape');
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  await nav.getByRole('link', { name: 'Policies' }).click();
+  await expect(page.locator('app-policy-list mat-table')).toBeVisible();
+  await nav.getByRole('link', { name: 'Exceptions' }).click();
+  await expect(page.locator('#listOfExceptions')).toBeVisible();
+  await nav.getByRole('link', { name: 'Overview' }).click();
+  await expect(page.locator('.revamp-dashboard-intro h1')).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
